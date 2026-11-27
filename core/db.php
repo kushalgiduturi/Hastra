@@ -21,15 +21,37 @@ header("Content-Security-Policy: default-src 'self'; "
      . "connect-src 'self'; "
      . "object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self' https://accounts.google.com");
 
-// A managed database (Aiven, PlanetScale, etc.) needs TLS and a non-default
-// port; local XAMPP leaves DB_SSL_CA empty and connects plainly as before.
-if (DB_SSL_CA !== '') {
-    $conn = mysqli_init();
-    mysqli_ssl_set($conn, null, null, DB_SSL_CA, null, null);
-    mysqli_real_connect($conn, DB_HOST, DB_USER, DB_PASS, DB_NAME, DB_PORT, null, MYSQLI_CLIENT_SSL);
-} else {
-    $conn = mysqli_connect(DB_HOST, DB_USER, DB_PASS, DB_NAME, DB_PORT);
+// A managed database (TiDB Cloud, PlanetScale, etc.) needs TLS and a
+// non-default port; local XAMPP leaves DB_SSL_CA empty and connects plainly.
+//
+// Connection pooling: the "p:" host prefix makes mysqli keep the connection
+// open inside each Apache worker and reuse it on the next request, instead of
+// paying a fresh TCP + TLS handshake (several network round trips) every time.
+// mysqlnd pings a pooled link before reuse and resets its session state
+// (rolls back open transactions, drops temporary tables and session
+// variables), so a request never inherits another request's state, and a link
+// the server has closed is replaced rather than handed out. If pooling ever
+// fails, we fall back to a one-off connection so the page still loads.
+// The 5-second connect timeout stops a dead database from hanging requests.
+if (!function_exists('astra_db_connect')) {
+function astra_db_connect(bool $pooled) {
+    $host = ($pooled ? 'p:' : '') . DB_HOST;
+    $c = mysqli_init();
+    if (!$c) return false;
+    mysqli_options($c, MYSQLI_OPT_CONNECT_TIMEOUT, 5);
+    $flags = 0;
+    if (DB_SSL_CA !== '') {
+        mysqli_ssl_set($c, null, null, DB_SSL_CA, null, null);
+        $flags = MYSQLI_CLIENT_SSL;
+    }
+    try {
+        return @mysqli_real_connect($c, $host, DB_USER, DB_PASS, DB_NAME, DB_PORT, null, $flags) ? $c : false;
+    } catch (Throwable $e) {
+        return false;
+    }
 }
+}
+$conn = astra_db_connect(true) ?: astra_db_connect(false);
 if (!$conn) {
     die("Connection failed.");
 }
