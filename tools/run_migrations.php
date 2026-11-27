@@ -36,6 +36,7 @@ require __DIR__ . '/../config/migrations/2026_09_security_scanner.php';
 require __DIR__ . '/../config/migrations/2026_09_google_sso.php';
 require __DIR__ . '/../config/migrations/2026_09_labs.php';
 require __DIR__ . '/../config/migrations/2026_10_performance.php';
+require __DIR__ . '/../config/migrations/2026_11_mail_queue.php';
 
 $reindex = in_array('--reindex', $argv, true);
 
@@ -59,6 +60,7 @@ try {
     astra_migrate_google_sso($conn, $out);
     astra_migrate_labs($conn, $out);
     astra_migrate_performance($conn, $out);
+    astra_migrate_mail_queue($conn, $out);
     echo "\nDone." . ($reindex ? "" : " (companies ran in list-only mode; pass --reindex to move users)") . "\n";
 } catch (Throwable $e) {
     fwrite(STDERR, "\n!! " . $e->getMessage() . "\n");

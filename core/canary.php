@@ -1,5 +1,6 @@
 <?php
 if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) { http_response_code(404); exit(); }
+require_once __DIR__ . '/schema_cache.php';
 // Hastra — honeytoken intrusion traps and the lockdown they trigger.
 //
 // A honeytoken is a decoy identifier (an unlinked "admin" email, a fake API
@@ -27,10 +28,12 @@ const CANARY_BLOCK_HOURS = 72;
 function astra_canary_schema_ready($conn) {
     static $ready = null;
     if ($ready === null) {
-        $ready = (bool) mysqli_fetch_row(mysqli_query($conn,
-            "SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'honeytokens'"))
-            && db_column_exists($conn, 'ip_cache', 'is_blocked')
-            && db_column_exists($conn, 'logs', 'incident_type');
+        $ready = astra_schema_fact('astra_canary_schema_ready', function () use ($conn) {
+            return (bool) mysqli_fetch_row(mysqli_query($conn,
+                "SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'honeytokens'"))
+                && db_column_exists($conn, 'ip_cache', 'is_blocked')
+                && db_column_exists($conn, 'logs', 'incident_type');
+        });
     }
     return $ready;
 }

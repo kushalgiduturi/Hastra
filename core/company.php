@@ -1,5 +1,6 @@
 <?php
 if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) { http_response_code(404); exit(); }
+require_once __DIR__ . '/schema_cache.php';
 // core/company.php
 // Companies, company email domains and per-company user-ID blocks.
 //
@@ -52,23 +53,27 @@ const USER_REFERENCE_COLUMNS = [
 
 // ── Schema helpers ────────────────────────────────────────────────────────────
 function db_column_exists($conn, $table, $column) {
-    $stmt = mysqli_prepare($conn,
-        "SELECT 1 FROM information_schema.COLUMNS
-         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?");
-    mysqli_stmt_bind_param($stmt, "ss", $table, $column);
-    mysqli_stmt_execute($stmt);
-    mysqli_stmt_store_result($stmt);
-    $exists = mysqli_stmt_num_rows($stmt) > 0;
-    mysqli_stmt_close($stmt);
-    return $exists;
+    return astra_schema_fact("column:$table.$column", function () use ($conn, $table, $column) {
+        $stmt = mysqli_prepare($conn,
+            "SELECT 1 FROM information_schema.COLUMNS
+             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?");
+        mysqli_stmt_bind_param($stmt, "ss", $table, $column);
+        mysqli_stmt_execute($stmt);
+        mysqli_stmt_store_result($stmt);
+        $exists = mysqli_stmt_num_rows($stmt) > 0;
+        mysqli_stmt_close($stmt);
+        return $exists;
+    });
 }
 
 // True once the company migration has run.
 function company_schema_ready($conn) {
     static $ready = null;
     if ($ready === null) {
-        $ready = db_column_exists($conn, 'users', 'company_id')
-              && db_column_exists($conn, 'companies', 'id_block_start');
+        $ready = astra_schema_fact('company_schema_ready', function () use ($conn) {
+            return db_column_exists($conn, 'users', 'company_id')
+                  && db_column_exists($conn, 'companies', 'id_block_start');
+        });
     }
     return $ready;
 }

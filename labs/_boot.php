@@ -1,5 +1,6 @@
 <?php
 if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) { http_response_code(404); exit(); }
+require_once __DIR__ . '/../core/schema_cache.php';
 // Hastra Labs — shared bootstrap for the free community tools and student hub.
 //
 // Labs is deliberately separate from the enterprise product:
@@ -53,8 +54,10 @@ function labs_e($s): string { return htmlspecialchars((string)$s, ENT_QUOTES, 'U
 function labs_schema_ready($conn): bool {
     static $ready = null;
     if ($ready !== null) return $ready;
-    $r = mysqli_query($conn, "SHOW TABLES LIKE 'labs_profiles'");
-    return $ready = ($r && mysqli_num_rows($r) > 0);
+    return $ready = astra_schema_fact('table:labs_profiles', function () use ($conn) {
+        $r = mysqli_query($conn, "SHOW TABLES LIKE 'labs_profiles'");
+        return $r && mysqli_num_rows($r) > 0;
+    });
 }
 
 // ── Community session ────────────────────────────────────────────────────────

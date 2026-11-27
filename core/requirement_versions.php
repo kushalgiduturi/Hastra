@@ -1,5 +1,6 @@
 <?php
 if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) { http_response_code(404); exit(); }
+require_once __DIR__ . '/schema_cache.php';
 // Hastra — requirement version snapshots and the scope-drift diff engine.
 //
 // Every time a client edits a requirement that's already been through review,
@@ -15,9 +16,11 @@ require_once __DIR__ . '/crypto.php';
 function astra_reqver_schema_ready($conn) {
     static $ready = null;
     if ($ready === null) {
-        $ready = (bool) mysqli_fetch_row(mysqli_query($conn,
-            "SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'requirement_versions'"))
-            && db_column_exists($conn, 'requirements', 'current_version');
+        $ready = astra_schema_fact('astra_reqver_schema_ready', function () use ($conn) {
+            return (bool) mysqli_fetch_row(mysqli_query($conn,
+                "SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'requirement_versions'"))
+                && db_column_exists($conn, 'requirements', 'current_version');
+        });
     }
     return $ready;
 }

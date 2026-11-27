@@ -1,5 +1,6 @@
 <?php
 if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) { http_response_code(404); exit(); }
+require_once __DIR__ . '/schema_cache.php';
 // core/audit_chain.php
 // Tamper-evident audit ledger. Every row written to `logs` carries:
 //   chain_index    1, 2, 3, ... with no gaps
@@ -40,11 +41,13 @@ const ASTRA_CHAIN_FIELDS = ['user_id', 'username', 'action', 'ip_address', 'time
 function astra_chain_ready($conn, bool $refresh = false): bool {
     static $ready = null;
     if ($ready === null || $refresh) {
-        $r = mysqli_query($conn,
-            "SELECT COUNT(*) FROM information_schema.COLUMNS
-             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'logs'
-               AND COLUMN_NAME IN ('chain_index', 'previous_hash', 'current_hash', 'details')");
-        $ready = $r && (int)mysqli_fetch_row($r)[0] === 4;
+        $ready = astra_schema_fact('astra_chain_ready', function () use ($conn) {
+            $r = mysqli_query($conn,
+                "SELECT COUNT(*) FROM information_schema.COLUMNS
+                 WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'logs'
+                   AND COLUMN_NAME IN ('chain_index', 'previous_hash', 'current_hash', 'details')");
+            return $r && (int)mysqli_fetch_row($r)[0] === 4;
+        }, $refresh);
     }
     return $ready;
 }

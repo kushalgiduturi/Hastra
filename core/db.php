@@ -87,6 +87,12 @@ function astra_mail_send($mail): bool {
         $mail->Body = rtrim((string)$mail->Body) . "\n\n" . astra_mail_footer();
     }
     $mail->addCustomHeader('Auto-Submitted', 'auto-generated');
+    // In the container the finished message is queued and delivered by
+    // cli/mail_worker.php a moment later, so the page doesn't wait on the SMTP
+    // provider (core/mail_queue.php). Anywhere the queue is off or unavailable
+    // it is sent right here, as before.
+    require_once __DIR__ . '/mail_queue.php';
+    if (astra_mail_enqueue($GLOBALS['conn'] ?? null, $mail)) return true;
     return $mail->send();
 }
 

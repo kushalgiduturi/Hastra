@@ -1,5 +1,6 @@
 <?php
 if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) { http_response_code(404); exit(); }
+require_once __DIR__ . '/schema_cache.php';
 // core/integrity.php  (P15)
 // • next_code(): race-free IDs like 26R0001, 26P0001, 26T0001, 26B0001, 26INV0001
 // • Vulnerability classes + CWE IDs for security bugs
@@ -17,8 +18,10 @@ const CODE_TARGETS = [
 function sequences_ready($conn) {
     static $ready = null;
     if ($ready === null) {
-        $r = mysqli_query($conn, "SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'id_sequences'");
-        $ready = $r && mysqli_num_rows($r) > 0;
+        $ready = astra_schema_fact('sequences_ready', function () use ($conn) {
+            $r = mysqli_query($conn, "SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'id_sequences'");
+            return $r && mysqli_num_rows($r) > 0;
+        });
     }
     return $ready;
 }

@@ -1,5 +1,6 @@
 <?php
 if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) { http_response_code(404); exit(); }
+require_once __DIR__ . '/schema_cache.php';
 // core/escrow.php
 // Milestone escrow: dual sign-off -> invoice settled -> deliverable release.
 //
@@ -23,12 +24,14 @@ const ASTRA_ESCROW_STATES = ['engineering_review', 'payment_pending', 'released'
 function astra_escrow_ready($conn, bool $refresh = false): bool {
     static $ready = null;
     if ($ready === null || $refresh) {
-        $r = mysqli_query($conn,
-            "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND (
-                (TABLE_NAME = 'milestone_signoffs' AND COLUMN_NAME IN ('escrow_status', 'invoice_id', 'escrow_amount'))
-             OR (TABLE_NAME = 'invoices' AND COLUMN_NAME IN ('milestone_id', 'paid_reference'))
-             OR (TABLE_NAME = 'ephemeral_dossiers' AND COLUMN_NAME IN ('milestone_id', 'ttl_minutes')))");
-        $ready = $r && (int)mysqli_fetch_row($r)[0] === 7;
+        $ready = astra_schema_fact('astra_escrow_ready', function () use ($conn) {
+            $r = mysqli_query($conn,
+                "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND (
+                    (TABLE_NAME = 'milestone_signoffs' AND COLUMN_NAME IN ('escrow_status', 'invoice_id', 'escrow_amount'))
+                 OR (TABLE_NAME = 'invoices' AND COLUMN_NAME IN ('milestone_id', 'paid_reference'))
+                 OR (TABLE_NAME = 'ephemeral_dossiers' AND COLUMN_NAME IN ('milestone_id', 'ttl_minutes')))");
+            return $r && (int)mysqli_fetch_row($r)[0] === 7;
+        }, $refresh);
     }
     return $ready;
 }
