@@ -1,5 +1,6 @@
 <?php
 if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) { http_response_code(404); exit(); }
+require_once __DIR__ . '/schema_cache.php';
 // core/data_deletion.php
 // Self-service "right to be forgotten" (GDPR Art. 17 / CCPA deletion).
 //
@@ -170,8 +171,10 @@ function astra_erase_user($conn, int $user_id, ?int $request_id = null): array {
 }
 
 function db_table_exists_safe($conn, string $table): bool {
-    $stmt = mysqli_prepare($conn, "SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?");
-    mysqli_stmt_bind_param($stmt, "s", $table);
-    mysqli_stmt_execute($stmt);
-    return (bool)mysqli_fetch_row(mysqli_stmt_get_result($stmt));
+    return astra_schema_fact("table:$table", function () use ($conn, $table) {
+        $stmt = mysqli_prepare($conn, "SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?");
+        mysqli_stmt_bind_param($stmt, "s", $table);
+        mysqli_stmt_execute($stmt);
+        return (bool)mysqli_fetch_row(mysqli_stmt_get_result($stmt));
+    });
 }

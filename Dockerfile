@@ -15,6 +15,8 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends libzip-dev libpng-dev libjpeg62-turbo-dev libfreetype6-dev unzip mariadb-client \
  && docker-php-ext-configure gd --with-freetype --with-jpeg \
  && docker-php-ext-install -j"$(nproc)" mysqli gd zip opcache \
+ && pecl install apcu \
+ && docker-php-ext-enable apcu \
  && a2enmod rewrite headers expires remoteip \
  && rm -rf /var/lib/apt/lists/*
 
@@ -32,6 +34,7 @@ RUN cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
       echo 'opcache.max_accelerated_files = 10000'; \
       echo 'opcache.validate_timestamps = 0'; \
       echo 'session.use_strict_mode = 1'; \
+      echo 'apc.shm_size = 16M'; \
     } > "$PHP_INI_DIR/conf.d/hastra.ini"
 
 COPY docker/apache-hastra.conf /etc/apache2/conf-available/hastra.conf
@@ -56,6 +59,9 @@ COPY docker/entrypoint.sh /usr/local/bin/hastra-entrypoint
 RUN sed -i 's/\r$//' /usr/local/bin/hastra-entrypoint && chmod +x /usr/local/bin/hastra-entrypoint
 
 ENV HASTRA_BASE_PATH=${HASTRA_BASE_PATH}
+# Outgoing email goes through the queue and the background worker the
+# entrypoint starts (core/mail_queue.php, cli/mail_worker.php).
+ENV HASTRA_MAIL_QUEUE=1
 EXPOSE 80
 ENTRYPOINT ["hastra-entrypoint"]
 CMD ["apache2-foreground"]

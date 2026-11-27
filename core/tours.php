@@ -1,5 +1,6 @@
 <?php
 if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) { http_response_code(404); exit(); }
+require_once __DIR__ . '/schema_cache.php';
 // core/tours.php  (P18)
 // Persisted "has this user seen the onboarding tour for this page" state.
 // Backs api/tour_status.php; the browser caches the answer in localStorage
@@ -8,8 +9,10 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) { http_r
 function tours_schema_ready($conn) {
     static $ready = null;
     if ($ready === null) {
-        $r = mysqli_query($conn, "SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'user_page_tours'");
-        $ready = $r && mysqli_num_rows($r) > 0;
+        $ready = astra_schema_fact('tours_schema_ready', function () use ($conn) {
+            $r = mysqli_query($conn, "SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'user_page_tours'");
+            return $r && mysqli_num_rows($r) > 0;
+        });
     }
     return $ready;
 }
