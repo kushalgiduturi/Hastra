@@ -1,5 +1,6 @@
 <?php
 if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) { http_response_code(404); exit(); }
+require_once __DIR__ . '/schema_cache.php';
 // Hastra — IP reputation / anti-VPN engine.
 //
 // astra_inspect_ip($ip) is the single entry point: it checks the ip_cache
@@ -16,8 +17,10 @@ const IP_CACHE_TTL_SECONDS = 86400; // 24 hours
 function astra_ensure_ip_cache_table($conn) {
     static $checked = false;
     if ($checked) return;
-    $exists = mysqli_fetch_row(mysqli_query($conn,
-        "SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'ip_cache'"));
+    $exists = astra_schema_fact('table:ip_cache', function () use ($conn) {
+        return (bool) mysqli_fetch_row(mysqli_query($conn,
+            "SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'ip_cache'"));
+    });
     if (!$exists) {
         mysqli_query($conn, "CREATE TABLE ip_cache (
             ip VARCHAR(45) NOT NULL PRIMARY KEY,

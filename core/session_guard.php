@@ -1,5 +1,6 @@
 <?php
 if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) { http_response_code(404); exit(); }
+require_once __DIR__ . '/schema_cache.php';
 // core/session_guard.php
 // Session fingerprint anchor + mid-session hijack killswitch.
 //
@@ -29,8 +30,10 @@ const ASTRA_SESSION_TOUCH_SEC = 60; // how often last_active is refreshed
 function astra_session_table_ready($conn, bool $refresh = false): bool {
     static $ready = null;
     if ($ready === null || $refresh) {
-        $ready = (bool) mysqli_fetch_row(mysqli_query($conn,
-            "SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'user_sessions'"));
+        $ready = astra_schema_fact('astra_session_table_ready', function () use ($conn) {
+            return (bool) mysqli_fetch_row(mysqli_query($conn,
+                "SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'user_sessions'"));
+        }, $refresh);
     }
     return $ready;
 }
