@@ -1,5 +1,6 @@
 <?php
 if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) { http_response_code(404); exit(); }
+require_once __DIR__ . '/schema_cache.php';
 // core/security_scans.php
 // Storage and tenancy for the Scan Center (portals/security/scan_center.php).
 // Every read and write is keyed by the caller's company_id: one company can
@@ -16,9 +17,11 @@ const SCAN_STALE_HOURS = 24;        // unscanned archives older than this are de
 function astra_security_ready($conn, bool $refresh = false): bool {
     static $ready = null;
     if ($ready === null || $refresh) {
-        $r = mysqli_query($conn, "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()
-                                  AND TABLE_NAME IN ('security_scans', 'security_findings')");
-        $ready = $r && (int)mysqli_fetch_row($r)[0] === 2;
+        $ready = astra_schema_fact('astra_security_ready', function () use ($conn) {
+            $r = mysqli_query($conn, "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()
+                                      AND TABLE_NAME IN ('security_scans', 'security_findings')");
+            return $r && (int)mysqli_fetch_row($r)[0] === 2;
+        }, $refresh);
     }
     return $ready;
 }

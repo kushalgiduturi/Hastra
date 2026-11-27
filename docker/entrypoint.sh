@@ -97,4 +97,14 @@ esac
 chown -R www-data:www-data "$KEYS"
 find "$KEYS" -type f -exec chmod 600 {} +
 
+# Background email delivery (core/mail_queue.php): pages queue their mail and
+# return at once; this worker sends it. It runs as www-data, exits on its own
+# every ~15 minutes or on a database error, and is restarted after 5 seconds.
+if [ "${HASTRA_MAIL_QUEUE:-}" = "1" ]; then
+  ( while true; do
+      su -s /bin/sh www-data -c "cd '$APP' && php cli/mail_worker.php" || true
+      sleep 5
+    done ) &
+fi
+
 exec docker-php-entrypoint "$@"

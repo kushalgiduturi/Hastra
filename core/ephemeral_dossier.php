@@ -1,5 +1,6 @@
 <?php
 if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) { http_response_code(404); exit(); }
+require_once __DIR__ . '/schema_cache.php';
 // Hastra — ephemeral, self-destructing deliverable dossiers.
 //
 // A dossier is a one-shot (or few-shot) encrypted payload — handover
@@ -20,8 +21,10 @@ require_once __DIR__ . '/crypto.php';
 function astra_dossier_schema_ready($conn) {
     static $ready = null;
     if ($ready === null) {
-        $ready = (bool) mysqli_fetch_row(mysqli_query($conn,
-            "SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'ephemeral_dossiers'"));
+        $ready = astra_schema_fact('astra_dossier_schema_ready', function () use ($conn) {
+            return (bool) mysqli_fetch_row(mysqli_query($conn,
+                "SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'ephemeral_dossiers'"));
+        });
     }
     return $ready;
 }

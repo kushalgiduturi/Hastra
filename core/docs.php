@@ -1,5 +1,6 @@
 <?php
 if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) { http_response_code(404); exit(); }
+require_once __DIR__ . '/schema_cache.php';
 // core/docs.php  (P16)
 // Project documentation: drafting (AI via tools/doc_generator, or a built-in
 // template), versioning, HTML sanitising and the approval gate for deployment.
@@ -13,8 +14,10 @@ const DOC_MAX_BYTES = 400000;
 function docs_schema_ready($conn) {
     static $ready = null;
     if ($ready === null) {
-        $r = mysqli_query($conn, "SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'doc_drafts'");
-        $ready = $r && mysqli_num_rows($r) > 0 && db_column_exists($conn, 'projects', 'repo_url');
+        $ready = astra_schema_fact('docs_schema_ready', function () use ($conn) {
+            $r = mysqli_query($conn, "SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'doc_drafts'");
+            return $r && mysqli_num_rows($r) > 0 && db_column_exists($conn, 'projects', 'repo_url');
+        });
     }
     return $ready;
 }

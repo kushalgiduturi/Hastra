@@ -66,7 +66,8 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
             $email_bindex = astra_blind_index($email);
 
-            $stmt = mysqli_prepare($conn, "SELECT * FROM users WHERE email_bindex = ?");
+            // Only the columns sign-in reads (fewer bytes and fewer fields to decrypt).
+            $stmt = mysqli_prepare($conn, "SELECT id, name, password, locked_until, login_attempts FROM users WHERE email_bindex = ?");
             mysqli_stmt_bind_param($stmt, "s", $email_bindex);
             mysqli_stmt_execute($stmt);
             $result2 = mysqli_stmt_get_result($stmt);
@@ -157,7 +158,9 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 <link rel="stylesheet" href="<?= get_base_url() ?>assets/css/theme-authkit.css?v=<?= ASSET_VERSION ?>">
 <?php astra_compliance_css(); ?>
 <link rel="stylesheet" href="<?= get_base_url() ?>assets/css/fonts.css?v=<?= ASSET_VERSION ?>">
-<script src="https://www.google.com/recaptcha/api.js?onload=onRecaptchaApiLoad&render=explicit" async defer></script>
+<!-- reCAPTCHA (about 350 KB from Google) is loaded on demand by loadRecaptcha() at the end of the page. -->
+<link rel="preconnect" href="https://www.google.com">
+<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -523,6 +526,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
   .recaptcha-wrap {
     margin-bottom: 0.6rem;
     transform-origin: left top;
+    min-height: 78px; /* the widget's height, reserved so the form doesn't jump when it loads */
   }
 
   /* scale down recaptcha to fit card */
@@ -1278,6 +1282,34 @@ function renderRecaptcha() {
   });
 }
 window.onRecaptchaApiLoad = renderRecaptcha;
+
+// Google's reCAPTCHA script is most of this page's weight, so it is not part
+// of the first load: it is fetched the first time the visitor touches or
+// focuses a sign-in form, or shortly after the page has finished loading if
+// they haven't yet, so the checkbox is ready by the time they reach it.
+let recaptchaRequested = false;
+function loadRecaptcha() {
+  if (recaptchaRequested) return;
+  recaptchaRequested = true;
+  const s = document.createElement('script');
+  s.src = 'https://www.google.com/recaptcha/api.js?onload=onRecaptchaApiLoad&render=explicit';
+  s.async = true;
+  document.head.appendChild(s);
+}
+document.querySelectorAll('form').forEach(function (f) {
+  ['focusin', 'pointerdown', 'touchstart', 'keydown'].forEach(function (ev) {
+    f.addEventListener(ev, loadRecaptcha, { once: true, passive: true });
+  });
+});
+function loadRecaptchaWhenIdle() {
+  setTimeout(function () {
+    if ('requestIdleCallback' in window) requestIdleCallback(loadRecaptcha, { timeout: 2000 });
+    else loadRecaptcha();
+  }, 2500);
+}
+if (document.readyState === 'complete') loadRecaptchaWhenIdle();
+else window.addEventListener('load', loadRecaptchaWhenIdle, { once: true });
+
 document.addEventListener('hastra:themechange', function() {
   // The reCAPTCHA client doesn't reliably repaint the new theme on the
   // first re-render right after a live theme toggle — a follow-up render
