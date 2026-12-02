@@ -146,8 +146,9 @@ function run_python_roster_parser($path, $ext, array &$warnings) {
     $copy = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'astra_roster_' . bin2hex(random_bytes(6)) . '.' . $ext;
     if (!copy($path, $copy)) return null;
 
-    $cmd  = escapeshellarg(PYTHON_BIN) . ' ' . escapeshellarg($script) . ' ' . escapeshellarg($copy);
-    if (defined('ROSTER_USE_AI') && ROSTER_USE_AI) $cmd .= ' --llm';
+    // Argument list, not a command string: no shell is started.
+    $cmd  = [PYTHON_BIN, $script, $copy];
+    if (defined('ROSTER_USE_AI') && ROSTER_USE_AI) $cmd[] = '--llm';
     $proc = @proc_open($cmd, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
     if (!is_resource($proc)) { @unlink($copy); return null; }
     $stdout = stream_get_contents($pipes[1]);

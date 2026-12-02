@@ -2,7 +2,9 @@ import { describe, it, expect } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { appendAuditLog, verifyAuditChain } from "../../functions/_lib/audit-chain";
 
-const INDEX_KEY = "OTA5ODc2NTQzMjEwOTg3NjU0MzIxMDk4NzY1NDMyMTA="; // test-only
+// Fresh random 32-byte key per run, base64 (test-only; never a real key).
+const randomKey = (): string => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))));
+const INDEX_KEY = randomKey();
 
 /**
  * A minimal in-memory stand-in for the pieces of SupabaseClient that

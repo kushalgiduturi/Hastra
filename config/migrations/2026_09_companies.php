@@ -76,10 +76,16 @@ function astra_migrate_companies($conn, bool $reindex, callable $out) {
         $pk = mig_has_index($conn, 'companies', 'PRIMARY');
         $pk_on_user = (bool) mig_one($conn, "SELECT 1 AS x FROM information_schema.STATISTICS
             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'companies' AND INDEX_NAME = 'PRIMARY' AND COLUMN_NAME = 'user_id' LIMIT 1");
-        mysqli_query($conn, "ALTER TABLE companies " .
-                            ($pk_on_user ? "ADD INDEX idx_companies_user (user_id), " : "") .
-                            ($pk ? "DROP PRIMARY KEY, " : "") .
-                            "ADD COLUMN id INT NOT NULL AUTO_INCREMENT PRIMARY KEY FIRST");
+        // DDL can't take bound parameters, so pick one of four fixed statements.
+        if ($pk_on_user && $pk) {
+            mysqli_query($conn, "ALTER TABLE companies ADD INDEX idx_companies_user (user_id), DROP PRIMARY KEY, ADD COLUMN id INT NOT NULL AUTO_INCREMENT PRIMARY KEY FIRST");
+        } elseif ($pk_on_user) {
+            mysqli_query($conn, "ALTER TABLE companies ADD INDEX idx_companies_user (user_id), ADD COLUMN id INT NOT NULL AUTO_INCREMENT PRIMARY KEY FIRST");
+        } elseif ($pk) {
+            mysqli_query($conn, "ALTER TABLE companies DROP PRIMARY KEY, ADD COLUMN id INT NOT NULL AUTO_INCREMENT PRIMARY KEY FIRST");
+        } else {
+            mysqli_query($conn, "ALTER TABLE companies ADD COLUMN id INT NOT NULL AUTO_INCREMENT PRIMARY KEY FIRST");
+        }
         $info("added companies.id");
     }
 

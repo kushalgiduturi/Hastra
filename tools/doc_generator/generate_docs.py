@@ -40,6 +40,12 @@ SECRET_HINTS = re.compile(r"(\.env$|secret|credential|\.key$|\.pem$|id_rsa|passw
 ALLOWED_TAGS = "h1, h2, h3, h4, p, ul, ol, li, strong, em, code, pre, blockquote, a, table, thead, tbody, tr, th, td, br, hr"
 
 
+def _require_https(url):
+    """urlopen also accepts file:// and other schemes; only ever fetch https."""
+    if not url.startswith("https://"):
+        raise ValueError(f"refusing to fetch a non-https URL: {url!r}")
+
+
 # ── Repository ────────────────────────────────────────────────────────────────
 def fetch_github_repo(url, warnings):
     m = re.match(r"^https://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?/?$", url or "")
@@ -49,7 +55,8 @@ def fetch_github_repo(url, warnings):
     zip_url = f"https://codeload.github.com/{owner}/{repo}/zip/HEAD"
     try:
         req = urllib.request.Request(zip_url, headers={"User-Agent": "Astra-doc-generator"})
-        with urllib.request.urlopen(req, timeout=30) as resp:
+        _require_https(zip_url)
+        with urllib.request.urlopen(req, timeout=30) as resp:  # nosec B310 - https only, checked above
             data = resp.read(MAX_ZIP_BYTES + 1)
     except urllib.error.HTTPError as exc:
         warnings.append(f"Couldn't download {url} (HTTP {exc.code}). Is the repository public?")
@@ -138,7 +145,8 @@ def claude_draft(ctx, repo, warnings):
         "content-type": "application/json",
     })
     try:
-        with urllib.request.urlopen(req, timeout=180) as resp:
+        _require_https(API_URL)
+        with urllib.request.urlopen(req, timeout=180) as resp:  # nosec B310 - https only, checked above
             data = json.loads(resp.read())
     except urllib.error.HTTPError as exc:
         detail = exc.read().decode("utf-8", "replace")[:300]

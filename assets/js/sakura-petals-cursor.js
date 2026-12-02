@@ -28,7 +28,7 @@
   'use strict';
   if (window.HastraPetals) return;
 
-  const rnd = (a, b) => a + Math.random() * (b - a);
+  const rnd = (a, b) => a + (crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296) * (b - a);
   // the visitor's switch for the whole trail (read on every emit, so it applies at once)
   function trailOff() {
     if (window.HASTRA_NO_TRAIL) return true;
@@ -76,7 +76,7 @@
         p.vx = (vx || 0) + Math.cos(a) * burst; p.vy = (vy || 0) + Math.sin(a) * burst - 10;
         p.life = 0; p.max = rnd(1.2, 2.0);
         p.sz = rnd(7, 14) * rnd(.9, 1.15);                          /* depth: nearer petals read larger */
-        p.tint = (Math.random() * SPRITES.length) | 0;
+        p.tint = ((crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296) * SPRITES.length) | 0;
         p.rot = rnd(0, Math.PI * 2); p.spin = rnd(-3, 3);           /* 2D tumble, rad/s */
         p.flip = rnd(0, Math.PI); p.flipV = rnd(2.5, 5);            /* 3D flip, rad/s */
         p.ph = rnd(0, Math.PI * 2);                                 /* wind phase */

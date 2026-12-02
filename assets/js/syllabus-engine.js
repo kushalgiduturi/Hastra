@@ -40,7 +40,7 @@ const titleCase = s => {
   return s.split(/(\s+|[()\-/])/).map((w, i) => {
     if (w === '(') depth++;
     if (w === ')') depth = Math.max(0, depth - 1);
-    if (!/[A-Z]/.test(w)) return w;
+    if (![...w].some(c => c >= 'A' && c <= 'Z')) return w;
     if (depth > 0 || ACRONYMS.has(w.replace(/[^A-Z0-9&]/g, ''))) return w;
     const low = w.toLowerCase();
     if (i > 0 && /^(and|of|in|on|for|to|the|a|an|with|via|vs|at|by)$/.test(low)) return low;
