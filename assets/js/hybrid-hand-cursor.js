@@ -22,7 +22,7 @@
   const mq = q => matchMedia(q).matches;
   const TOUCH = mq('(hover: none)') || mq('(pointer: coarse)');
   const REDUCE = mq('(prefers-reduced-motion: reduce)');
-  const rnd = (a, b) => a + Math.random() * (b - a);
+  const rnd = (a, b) => a + (crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296) * (b - a);
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
@@ -87,7 +87,7 @@
       const t = moved > 1e-3 ? Math.min(1, guard * STEP / moved) : 0;
       const ex = H.lx + dx * t, ey = H.ly + dy * t;
       emit(ex, ey, -Math.cos(ang) * 12, -Math.sin(ang) * 12);
-      if (Math.random() < .4) emit(ex + rnd(-5, 5), ey + rnd(-5, 5), -Math.cos(ang) * 8, -Math.sin(ang) * 8);   /* now and then a second one */
+      if ((crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296) < .4) emit(ex + rnd(-5, 5), ey + rnd(-5, 5), -Math.cos(ang) * 8, -Math.sin(ang) * 8);   /* now and then a second one */
     }
     H.idle = moved < .5 ? H.idle + dt : 0;
     if (H.idle > .5 && H.idle - dt <= .5 && H.seen) emit(H.ex, H.ey, 0, -4);

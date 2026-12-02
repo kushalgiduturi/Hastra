@@ -41,12 +41,12 @@
       return 'Loading…';
     }
 
-    document.write(
-      '<div id="hastra-page-loader">' +
-        '<div class="hastra-loader-spinner"></div>' +
-        '<p id="hastra-loader-text" class="loader-status-text">' + contextualText() + '</p>' +
-      '</div>'
-    );
+    // Written synchronously so the loader paints before the page does. The
+    // markup is a fixed string; the status text is set separately as text,
+    // never parsed as HTML.
+    document.write('<div id="hastra-page-loader"><div class="hastra-loader-spinner"></div><p id="hastra-loader-text" class="loader-status-text"></p></div>');
+    const loaderText = document.getElementById('hastra-loader-text');
+    if (loaderText) loaderText.textContent = contextualText();
 
     function hidePageLoader() {
       const el = document.getElementById('hastra-page-loader');

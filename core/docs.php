@@ -198,7 +198,9 @@ function run_python_doc_generator(array $ctx, array &$warnings) {
     if ($key !== '') $env['ANTHROPIC_API_KEY'] = $key;
     if (defined('DOC_AI_MODEL')) $env['ASTRA_LLM_MODEL'] = DOC_AI_MODEL;
 
-    $cmd  = escapeshellarg(PYTHON_BIN) . ' ' . escapeshellarg($script);
+    // Argument list, not a command string: no shell is started, so nothing
+    // in the path can be interpreted as a shell command.
+    $cmd  = [PYTHON_BIN, $script];
     $proc = @proc_open($cmd, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, $env);
     if (!is_resource($proc)) return null;
     fwrite($pipes[0], json_encode($ctx));

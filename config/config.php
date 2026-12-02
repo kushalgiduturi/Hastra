@@ -50,6 +50,9 @@ hastra_def('MAIL_NAME', hastra_env('HASTRA_MAIL_NAME', 'Hastra'));
 // or config/recaptcha.key (one line, git-ignored like every config/*.key).
 define('RECAPTCHA_SECRET', getenv('ASTRA_RECAPTCHA_SECRET')
     ?: (is_file(__DIR__ . '/recaptcha.key') ? trim((string) file_get_contents(__DIR__ . '/recaptcha.key')) : ''));
+// The site key is public (Google sends it to every browser), but it is still
+// configuration: HASTRA_RECAPTCHA_SITE_KEY overrides the default below.
+define('RECAPTCHA_SITE_KEY', getenv('HASTRA_RECAPTCHA_SITE_KEY') ?: '6LcnT9QtAAAAAEpy2MXMWPwQ4ieSG7fhLDdcc5ma'); // gitleaks:allow (public site key, not a secret)
 
 
 // ── App-wide constants ────────────────────────────────────────────────────────
