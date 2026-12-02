@@ -22,6 +22,7 @@ if (!astra_mail_queue_ready($conn)) { fwrite(STDERR, "mail worker: mail_queue ta
 
 if (in_array('--once', $argv, true)) { echo astra_mail_process_due($conn), " handled\n"; exit(0); }
 
+fwrite(STDERR, 'mail worker: started, SMTP ' . MAIL_HOST . ':' . MAIL_PORT . ' (' . (MAIL_SECURE ?: 'plain') . ', auth ' . (MAIL_AUTH ? 'on' : 'off') . ")\n");
 $stop_at   = time() + 900;
 $next_poll = 0;
 $seen_wake = (string) @file_get_contents(ASTRA_MAIL_WAKE_FILE);
