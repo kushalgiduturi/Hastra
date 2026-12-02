@@ -121,6 +121,9 @@ function astra_chain_append($conn, array $fields): ?array {
         foreach (ASTRA_CHAIN_FIELDS as $f) {
             if (!array_key_exists($f, $row)) $row[$f] = $fields[$f] ?? null;
         }
+        // An address longer than an IPv6 literal can't be real; clip it so
+        // the insert can't fail (the hash covers the stored value).
+        if ($row['ip_address'] !== null) $row['ip_address'] = substr((string)$row['ip_address'], 0, 45);
         $row['current_hash'] = astra_chain_hash($row);
 
         $stmt = mysqli_prepare($conn,

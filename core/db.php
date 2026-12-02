@@ -284,15 +284,20 @@ function get_geo($ip) {
 // auth/login.php via astra_get_client_ip() — log against that exact IP
 // instead of this function re-resolving it independently.
 function log_activity($conn, $user_id, $action, $username = null, $ip_override = null) {
-    if ($ip_override) {
-        $ip_address = $ip_override;
-    } elseif (!empty($_SERVER['HTTP_CLIENT_IP'])) {
-        $ip_address = $_SERVER['HTTP_CLIENT_IP'];
-    } elseif (!empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
-        $ip_address = $_SERVER['HTTP_X_FORWARDED_FOR'];
-    } else {
-        $ip_address = $_SERVER['REMOTE_ADDR'];
+    // Never the raw Client-IP / X-Forwarded-For headers: anyone can forge
+    // them, and behind a proxy X-Forwarded-For is a comma list that overflows
+    // logs.ip_address and made the insert (and the request) fail.
+    if (!function_exists('astra_get_client_ip') && is_file(__DIR__ . '/network.php')) {
+        require_once __DIR__ . '/network.php';
     }
+    if ($ip_override) {
+        $ip_address = (string) $ip_override;
+    } elseif (function_exists('astra_get_client_ip')) {
+        $ip_address = astra_get_client_ip();
+    } else {
+        $ip_address = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+    }
+    $ip_address = substr(trim($ip_address), 0, 45);
 
     $geo_ip   = is_private_ip($ip_address) ? get_public_ip() : $ip_address;
     $geo      = null;
