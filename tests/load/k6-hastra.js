@@ -55,11 +55,11 @@ http.setResponseCallback(http.expectedStatuses({ min: 200, max: 399 }, 429));
 const PAGES = ['/', '/labs/', '/labs/crypto', '/labs/siem', '/labs/syllabus', '/legal/privacy', '/legal/terms', '/signin', '/signup'];
 
 export function browse() {
-  const path = PAGES[Math.floor(Math.random() * PAGES.length)];
+  const path = PAGES[Math.floor((crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296) * PAGES.length)];
   const r = http.get(BASE + path, { tags: { name: path } });
   pageTtfb.add(r.timings.waiting);
   check(r, { 'page 200': (x) => x.status === 200, 'has <title>': (x) => /<title>[^<]+<\/title>/.test(x.body || '') });
-  sleep(1 + Math.random() * 2);
+  sleep(1 + (crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296) * 2);
 }
 
 export function auth() {

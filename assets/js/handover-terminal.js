@@ -133,7 +133,7 @@
     const len = Math.min(payload.length, 4000);
     for (let pass = 0; pass < (reduced ? 0 : 6); pass++) {
       let s = '';
-      for (let i = 0; i < len; i++) s += payload[i] === '\n' ? '\n' : glyphs[(Math.random() * glyphs.length) | 0];
+      for (let i = 0; i < len; i++) s += payload[i] === '\n' ? '\n' : glyphs[((crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296) * glyphs.length) | 0];
       text.textContent = s;
       await sleep(70);
     }

@@ -1,8 +1,10 @@
 import { describe, it, expect } from "vitest";
 import { dbEncrypt, dbDecrypt, blindIndex, hashPassword, verifyPassword, generateOtp } from "../../functions/_lib/crypto";
 
-const ENC_KEY = "MTIzNDU2Nzg5MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTI="; // 32 bytes, base64 (test-only)
-const INDEX_KEY = "OTA5ODc2NTQzMjEwOTg3NjU0MzIxMDk4NzY1NDMyMTA="; // 32 bytes, base64 (test-only)
+// Fresh random 32-byte key per run, base64 (test-only; never a real key).
+const randomKey = (): string => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))));
+const ENC_KEY = randomKey();
+const INDEX_KEY = randomKey();
 
 describe("column encryption envelope", () => {
   it("round-trips plaintext through the hastra:v1: envelope", async () => {

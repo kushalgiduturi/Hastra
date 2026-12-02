@@ -474,7 +474,7 @@ export function estimateStrength(secret) {
       if (/^\d{6,8}$/.test(piece) && /^(0[1-9]|[12]\d|3[01])(0[1-9]|1[0-2])((19|20)?\d\d)$|^((19|20)\d\d)(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])$/.test(piece)) relax(j, Math.log2(365 * 100), `date “${piece}”`);
       if (j - i >= 4 && !encoded && humanWordPiece(piece)) {
         const w = WORDS.indexOf(pl);
-        const leet = [...piece].filter((ch, k) => /[013457@$!]/.test(ch) && /[a-z]/.test(pl[k])).length;
+        const leet = [...piece].filter((ch, k) => '013457@$!'.includes(ch) && pl[k] >= 'a' && pl[k] <= 'z').length;
         const caps = piece !== piece.toLowerCase() ? 1 : 0;
         if (w >= 0) relax(j, Math.log2(20000) + caps + leet, `dictionary word “${piece}”`);
         else if (wordLike(pl)) relax(j, Math.log2(50000) + caps + leet, `word-like “${piece}”${leet ? ' (leetspeak doesn’t help much)' : ''}`);
@@ -536,7 +536,7 @@ export async function selfTest(log) {
   for (const alg of Object.keys(ALGORITHMS)) {
     await check(`Round trip · ${ALGORITHMS[alg].label}`, async () => {
       let opts = { alg, name: 'selftest.txt' }, dopts = {};
-      if (needsPassphrase(alg)) { opts.passphrase = dopts.passphrase = 'correct horse battery staple'; }
+      if (needsPassphrase(alg)) { opts.passphrase = dopts.passphrase = toHex(crypto.getRandomValues(new Uint8Array(16))); }
       else { const kp = await generateKeyPair(alg); opts.recipient = kp.publicBundle; dopts.secretBundle = kp.secretBundle; }
       const { envelope } = await encryptPayload(msg, opts);
       const { plain } = await decryptEnvelope(envelope, dopts);

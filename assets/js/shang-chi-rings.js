@@ -249,14 +249,14 @@ export function createPowerRings(opts) {
     const n = 54;
     const cy = mode === 'arm' ? A.y : A.y;
     for (let s = 0; s < n; s++) {
-      const a = Math.random() * TAU, v = 120 + Math.random() * 300;
+      const a = (crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296) * TAU, v = 120 + (crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296) * 300;
       sparks.push({ x: A.x, y: cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v * (mode === 'arm' ? 0.7 : 1),
-                    life: 0.5 + Math.random() * 0.55, age: 0, g: Math.floor(Math.random() * 3), behind: mode === 'arm' && Math.random() < 0.35 });
+                    life: 0.5 + (crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296) * 0.55, age: 0, g: Math.floor((crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296) * 3), behind: mode === 'arm' && (crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296) < 0.35 });
     }
   }
   function spawnBolt() {
-    const i = Math.floor(Math.random() * (mode === 'circle' ? count : count - 1));
-    bolts.push({ a: rings[i], b: rings[(i + 1) % count], th: Math.random() * TAU, age: 0, life: 0.14 + Math.random() * 0.12, seed: Math.random() * 1000 });
+    const i = Math.floor((crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296) * (mode === 'circle' ? count : count - 1));
+    bolts.push({ a: rings[i], b: rings[(i + 1) % count], th: (crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296) * TAU, age: 0, life: 0.14 + (crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296) * 0.12, seed: (crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296) * 1000 });
   }
   function drawEffects(dt, A, light) {
     const comp = light ? 'source-over' : 'lighter';
@@ -314,7 +314,7 @@ export function createPowerRings(opts) {
         k.glow += (want - k.glow) * Math.min(1, dt * 5);
       }
       const energy = Math.max(charge, ...rings.map(k => k.glow));
-      if (!reduce && Math.random() < dt * energy * 3.5) spawnBolt();
+      if (!reduce && (crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296) < dt * energy * 3.5) spawnBolt();
     }
 
     if (mode === 'circle') {

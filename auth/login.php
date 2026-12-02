@@ -1276,7 +1276,7 @@ function renderRecaptcha() {
     fresh.className = 'recaptcha-slot';
     slot.replaceWith(fresh);
     recaptchaWidgetIds[key] = window.grecaptcha.render(fresh, {
-      sitekey: '6LcnT9QtAAAAAEpy2MXMWPwQ4ieSG7fhLDdcc5ma',
+      sitekey: <?php echo json_encode(RECAPTCHA_SITE_KEY); ?>,
       theme: currentSiteTheme()
     });
   });

@@ -95,7 +95,10 @@ function astra_reqver_snapshot($conn, int $requirement_id, int $created_by, &$er
     // already reviewed/approved had, in effect, an implicit sign-off on its
     // pre-edit content; changing that content invalidates it regardless of
     // whether this happens to be requirement_versions row #1 or #5.
-    mysqli_query($conn, "UPDATE requirements SET has_pending_revision = 1 WHERE id = " . (int)$requirement_id);
+    $flag = mysqli_prepare($conn, "UPDATE requirements SET has_pending_revision = 1 WHERE id = ?");
+    $rid = (int)$requirement_id;
+    mysqli_stmt_bind_param($flag, "i", $rid);
+    mysqli_stmt_execute($flag);
 
     return $next_version;
 }

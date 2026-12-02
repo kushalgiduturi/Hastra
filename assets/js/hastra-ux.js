@@ -540,7 +540,7 @@
     fetch(BASE + path, { method: 'POST', body: body, keepalive: true, credentials: 'omit', headers: { 'Content-Type': 'application/json' } }).catch(function () {});
   }
   function reportError(message, location, stack) {
-    if (sentErrors >= 5 || !message || /^Script error\.?$/.test(message) || /ResizeObserver loop/.test(message)) return;
+    if (sentErrors >= 5 || !message || message === 'Script error' || message === 'Script error.' || String(message).includes('ResizeObserver loop')) return;
     sentErrors += 1;
     post('api/client_error.php', { message: String(message).slice(0, 500), location: String(location || '').slice(0, 255), stack: String(stack || '').slice(0, 4000), path: window.location.pathname });
   }
