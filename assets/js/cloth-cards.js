@@ -222,7 +222,7 @@ function createCloth(output, plate, options) {
   const hang = new Float32Array(CL_NODES);
   for (let a = 0; a < CL_NODES; a++) hang[a] = Math.pow(a / CL_SEG, 1.3);
 
-  let simTime = Math.random() * 60, gust = .5, energy = 1;
+  let simTime = (crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296) * 60, gust = .5, energy = 1;
   let edge = .048, edgeTo = .048;
   const ptr = { x: -1e5, y: -1e5, inside: false };
   const touch = { x: -1e5, y: -1e5, vx: 0, vy: 0, s: 0 };

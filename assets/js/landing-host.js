@@ -143,7 +143,7 @@ html[data-hastra-day] .fg-el > img { filter:saturate(1) brightness(1.06); }
       x.fillStyle = g; x.fillRect(0, 0, W, H);
       /* long soft cloud banks, and the warm lift where the sun sits */
       for (let i = 0; i < 26; i++) {
-        const cx = Math.random() * W, cy = H * (.12 + Math.random() * .5), r = 40 + Math.random() * 140;
+        const cx = (crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296) * W, cy = H * (.12 + (crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296) * .5), r = 40 + (crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296) * 140;
         g = x.createRadialGradient(cx, cy, 0, cx, cy, r);
         g.addColorStop(0, 'rgba(255,255,255,.30)'); g.addColorStop(1, 'rgba(255,255,255,0)');
         x.save(); x.translate(cx, cy); x.scale(2.6, .55); x.translate(-cx, -cy);

@@ -92,8 +92,13 @@ function astra_mail_deliver(array $entry): void {
 
 // Delivers whatever is due. Returns how many rows it handled.
 function astra_mail_process_due($conn, int $limit = 20): int {
-    $res = mysqli_query($conn, "SELECT id, payload, attempts FROM mail_queue
-                                WHERE next_try_at <= NOW() ORDER BY id LIMIT " . max(1, $limit));
+    $sel = mysqli_prepare($conn, "SELECT id, payload, attempts FROM mail_queue
+                                  WHERE next_try_at <= NOW() ORDER BY id LIMIT ?");
+    if (!$sel) return 0;
+    $limit = max(1, $limit);
+    mysqli_stmt_bind_param($sel, "i", $limit);
+    if (!mysqli_stmt_execute($sel)) return 0;
+    $res = mysqli_stmt_get_result($sel);
     if (!$res) return 0;
     $rows = mysqli_fetch_all($res, MYSQLI_ASSOC);
     $done = 0;

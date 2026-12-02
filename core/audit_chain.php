@@ -63,6 +63,25 @@ function astra_chain_hash(array $row): string {
     return hash_hmac('sha256', json_encode($canon, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), ASTRA_INDEX_KEY);
 }
 
+// Named MySQL lock that serialises chain writes. Returns the GET_LOCK row
+// ([1] when acquired) or null.
+function astra_chain_lock($conn, int $seconds): ?array {
+    $stmt = mysqli_prepare($conn, "SELECT GET_LOCK(?, ?)");
+    if (!$stmt) return null;
+    $name = ASTRA_CHAIN_LOCK;
+    mysqli_stmt_bind_param($stmt, "si", $name, $seconds);
+    if (!mysqli_stmt_execute($stmt)) return null;
+    return mysqli_fetch_row(mysqli_stmt_get_result($stmt)) ?: null;
+}
+function astra_chain_unlock($conn): void {
+    $stmt = mysqli_prepare($conn, "SELECT RELEASE_LOCK(?)");
+    if (!$stmt) return;
+    $name = ASTRA_CHAIN_LOCK;
+    mysqli_stmt_bind_param($stmt, "s", $name);
+    mysqli_stmt_execute($stmt);
+    mysqli_stmt_get_result($stmt);
+}
+
 // Appends one row to the ledger. $fields may hold any ASTRA_CHAIN_FIELDS key
 // except timestamp, which is taken from the database clock inside the lock so
 // chain order and time order always agree. Returns
@@ -81,7 +100,7 @@ function astra_chain_append($conn, array $fields): ?array {
         return null;
     }
 
-    $lock = mysqli_fetch_row(mysqli_query($conn, "SELECT GET_LOCK('" . ASTRA_CHAIN_LOCK . "', " . ASTRA_CHAIN_LOCK_SEC . ")"));
+    $lock = astra_chain_lock($conn, ASTRA_CHAIN_LOCK_SEC);
     if (!$lock || (int)$lock[0] !== 1) {
         // Never write an unchained row. Keep the event in the PHP error log
         // so it isn't lost silently.
@@ -117,7 +136,7 @@ function astra_chain_append($conn, array $fields): ?array {
 
         return ['chain_index' => $row['chain_index'], 'current_hash' => $row['current_hash']];
     } finally {
-        mysqli_query($conn, "SELECT RELEASE_LOCK('" . ASTRA_CHAIN_LOCK . "')");
+        astra_chain_unlock($conn);
     }
 }
 
@@ -143,7 +162,7 @@ function astra_log_chained(string $action, string $details = '', ?int $user_id =
 // Called by the v4 migration only. Rows sealed this way are protected from
 // later edits, but the chain can't prove they weren't altered before sealing.
 function astra_chain_seal_legacy($conn): int {
-    $lock = mysqli_fetch_row(mysqli_query($conn, "SELECT GET_LOCK('" . ASTRA_CHAIN_LOCK . "', 30)"));
+    $lock = astra_chain_lock($conn, 30);
     if (!$lock || (int)$lock[0] !== 1) throw new RuntimeException('Could not acquire the audit chain lock.');
     try {
         $head = mysqli_fetch_assoc(mysqli_query($conn,
@@ -167,6 +186,6 @@ function astra_chain_seal_legacy($conn): int {
         }
         return $n;
     } finally {
-        mysqli_query($conn, "SELECT RELEASE_LOCK('" . ASTRA_CHAIN_LOCK . "')");
+        astra_chain_unlock($conn);
     }
 }

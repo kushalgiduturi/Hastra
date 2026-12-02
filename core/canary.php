@@ -38,6 +38,14 @@ function astra_canary_schema_ready($conn) {
     return $ready;
 }
 
+// The decoy API key is derived from this deployment's index key, so it is
+// different on every deployment and never appears in the source code (where
+// a reader would know to avoid it). Same shape as before: astra_live_sk_ +
+// 26 hex characters.
+function astra_canary_decoy_key(): string {
+    return 'astra_live_sk_' . substr(hash_hmac('sha256', 'hastra-canary-decoy-api-key', ASTRA_INDEX_KEY), 0, 26);
+}
+
 // Decoy values seeded once so there is something to trip over out of the box.
 // None of these correspond to a real users row, a real project, or a real
 // secret — that is the point: any request that presents one is, by
@@ -57,7 +65,7 @@ function astra_canary_seed_defaults($conn, callable $out = null): int {
     $defaults = [
         ['canary_user', 'root-legacy@cycops.com',                 'Decoy sysadmin mailbox, never assigned to a real account'],
         ['canary_user', 'db-admin@cycops-internal.local',          'Decoy internal-looking admin address'],
-        ['canary_key',  'astra_live_sk_4f8e2c9b7a1d3f6082b4c9e1a7', 'Decoy API key, formatted to look production-issued'],
+        ['canary_key',  astra_canary_decoy_key(),                  'Decoy API key, formatted to look production-issued'],
         ['canary_doc',  'DOSSIER-DECOY-0000-PLANTED',               'Decoy dossier token embedded in seeded documentation'],
     ];
 
@@ -92,7 +100,10 @@ function astra_canary_is_tripped($conn, string $token_type, ?string $value): ?ar
 // that is astra_canary_check()'s job, so this half stays testable in
 // isolation without a script-ending side effect.
 function astra_canary_record_breach($conn, array $honeytoken, string $ip, ?int $user_id = null): void {
-    mysqli_query($conn, "UPDATE honeytokens SET trigger_count = trigger_count + 1 WHERE id = " . (int)$honeytoken['id']);
+    $bump = mysqli_prepare($conn, "UPDATE honeytokens SET trigger_count = trigger_count + 1 WHERE id = ?");
+    $hid = (int)$honeytoken['id'];
+    mysqli_stmt_bind_param($bump, "i", $hid);
+    mysqli_stmt_execute($bump);
 
     astra_chain_append($conn, [
         'user_id'       => $user_id,

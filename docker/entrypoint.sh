@@ -10,6 +10,10 @@
 #      every migration (all idempotent) so an upgrade needs only a rebuild.
 set -eu
 APP=/var/www/html
+# The image runs as www-data (USER in the Dockerfile). Ownership fixes and
+# the switch to www-data below only apply when started as root (e.g. an
+# override with --user root), where they are still needed.
+IS_ROOT=0; [ "$(id -u)" = "0" ] && IS_ROOT=1
 KEYS=/data/keys
 
 mkdir -p "$KEYS"
@@ -56,7 +60,7 @@ put_secret HASTRA_GOOGLE_CLIENT_SECRET google_oauth.key
 put_secret HASTRA_RECAPTCHA_SECRET recaptcha.key
 put_secret HASTRA_YOUTUBE_API_KEY youtube.key
 put_secret HASTRA_ANTHROPIC_API_KEY anthropic.key
-chown -R www-data:www-data "$KEYS" "$APP/uploads"
+[ "$IS_ROOT" = 1 ] && chown -R www-data:www-data "$KEYS" "$APP/uploads"
 chmod 700 "$KEYS"
 find "$KEYS" -type f -exec chmod 600 {} +
 
@@ -94,7 +98,7 @@ case "${HASTRA_PURGE_UNREADABLE:-}" in
   1)   ( cd "$APP" && php tools/purge_unreadable.php --apply ) || true ;;
 esac
 # key files the migrations just generated must stay readable by Apache (www-data)
-chown -R www-data:www-data "$KEYS"
+[ "$IS_ROOT" = 1 ] && chown -R www-data:www-data "$KEYS"
 find "$KEYS" -type f -exec chmod 600 {} +
 
 # Background email delivery (core/mail_queue.php): pages queue their mail and
@@ -102,7 +106,11 @@ find "$KEYS" -type f -exec chmod 600 {} +
 # every ~15 minutes or on a database error, and is restarted after 5 seconds.
 if [ "${HASTRA_MAIL_QUEUE:-}" = "1" ]; then
   ( while true; do
-      su -s /bin/sh www-data -c "cd '$APP' && php cli/mail_worker.php" || true
+      if [ "$IS_ROOT" = 1 ]; then
+        su -s /bin/sh www-data -c "cd '$APP' && php cli/mail_worker.php" || true
+      else
+        ( cd "$APP" && php cli/mail_worker.php ) || true
+      fi
       sleep 5
     done ) &
 fi

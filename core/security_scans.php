@@ -47,14 +47,24 @@ function astra_security_temp_dir(): string {
     return $d;
 }
 function astra_security_sweep_stale($conn): void {
-    $rows = mysqli_query($conn, "SELECT id, archive_path FROM security_scans WHERE archive_path IS NOT NULL
-                                 AND created_at < NOW() - INTERVAL " . SCAN_STALE_HOURS . " HOUR");
-    while ($r = mysqli_fetch_assoc($rows)) {
+    $sel = mysqli_prepare($conn, "SELECT id, archive_path FROM security_scans WHERE archive_path IS NOT NULL
+                                  AND created_at < NOW() - INTERVAL ? HOUR");
+    if (!$sel) return;
+    $hours = (int) SCAN_STALE_HOURS;
+    mysqli_stmt_bind_param($sel, "i", $hours);
+    if (!mysqli_stmt_execute($sel)) return;
+    $res = mysqli_stmt_get_result($sel);
+    if (!$res) return;
+    $rows = mysqli_fetch_all($res, MYSQLI_ASSOC);
+    $upd = mysqli_prepare($conn, "UPDATE security_scans SET archive_path = NULL,
+                                  status = IF(status IN ('queued','running'), 'failed', status),
+                                  error = IF(status IN ('queued','running'), 'The scan never ran; the upload was discarded.', error)
+                                  WHERE id = ?");
+    foreach ($rows as $r) {
         if ($r['archive_path'] && is_file($r['archive_path'])) @unlink($r['archive_path']);
-        mysqli_query($conn, "UPDATE security_scans SET archive_path = NULL,
-                             status = IF(status IN ('queued','running'), 'failed', status),
-                             error = IF(status IN ('queued','running'), 'The scan never ran; the upload was discarded.', error)
-                             WHERE id = " . (int)$r['id']);
+        $sid = (int)$r['id'];
+        mysqli_stmt_bind_param($upd, "i", $sid);
+        mysqli_stmt_execute($upd);
     }
 }
 

@@ -11,6 +11,10 @@ FROM php:8.2-apache
 
 # mysqli is what the app uses (not PDO). curl, openssl, mbstring, sodium and
 # Argon2 password hashing are built into the official image.
+# Packages come from the base image's own Debian release, which receives
+# security fixes; pinning exact versions would break the build each time
+# Debian ships one of those fixes, so they are deliberately left unpinned.
+# hadolint ignore=DL3008
 RUN apt-get update \
  && apt-get install -y --no-install-recommends libzip-dev libpng-dev libjpeg62-turbo-dev libfreetype6-dev unzip mariadb-client \
  && docker-php-ext-configure gd --with-freetype --with-jpeg \
@@ -35,7 +39,15 @@ RUN cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
       echo 'opcache.validate_timestamps = 0'; \
       echo 'session.use_strict_mode = 1'; \
       echo 'apc.shm_size = 16M'; \
+      echo 'disable_functions = exec,shell_exec,system,passthru,popen,pcntl_exec'; \
     } > "$PHP_INI_DIR/conf.d/hastra.ini"
+
+# Apache runs as www-data, not root, so it listens on an unprivileged port.
+RUN sed -i 's/^Listen 80$/Listen 8080/' /etc/apache2/ports.conf \
+ && sed -i 's/<VirtualHost \*:80>/<VirtualHost *:8080>/' /etc/apache2/sites-available/000-default.conf \
+ && grep -q '^Listen 8080$' /etc/apache2/ports.conf \
+ && mkdir -p /var/run/apache2 /var/lock/apache2 /var/log/apache2 \
+ && chown -R www-data:www-data /var/run/apache2 /var/lock/apache2 /var/log/apache2
 
 COPY docker/apache-hastra.conf /etc/apache2/conf-available/hastra.conf
 RUN a2enconf hastra
@@ -62,6 +74,9 @@ ENV HASTRA_BASE_PATH=${HASTRA_BASE_PATH}
 # Outgoing email goes through the queue and the background worker the
 # entrypoint starts (core/mail_queue.php, cli/mail_worker.php).
 ENV HASTRA_MAIL_QUEUE=1
-EXPOSE 80
+EXPOSE 8080
+USER www-data
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
+  CMD php -r 'exit(@file_get_contents("http://127.0.0.1:8080/robots.txt") === false ? 1 : 0);'
 ENTRYPOINT ["hastra-entrypoint"]
 CMD ["apache2-foreground"]
