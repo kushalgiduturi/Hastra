@@ -72,7 +72,10 @@ function astra_mail_deliver(array $entry): void {
     $host   = ($secure === 'ssl' ? 'ssl://' : '') . MAIL_HOST;
     $helo   = parse_url(APP_URL, PHP_URL_HOST) ?: 'localhost';
     try {
-        if (!$smtp->connect($host, MAIL_PORT, 20)) throw new RuntimeException('connect failed');
+        if (!$smtp->connect($host, MAIL_PORT, 20)) {
+            $err = $smtp->getError();
+            throw new RuntimeException('connect failed: ' . trim(($err['error'] ?? '') . ' ' . ($err['detail'] ?? '')));
+        }
         if (!$smtp->hello($helo)) throw new RuntimeException('EHLO failed');
         if ($secure === 'tls') {
             if (!$smtp->startTLS()) throw new RuntimeException('STARTTLS failed');
@@ -127,6 +130,11 @@ function astra_mail_process_due($conn, int $limit = 20): int {
             mysqli_stmt_close($del);
         } catch (Throwable $e) {
             $attempts = (int) $row['attempts'] + 1;
+            // Visible in the host's logs (Render), not only in mail_queue.last_error.
+            if (defined('STDERR')) {
+                fwrite(STDERR, 'mail worker: delivery failed (queue id ' . $id . ', attempt ' . $attempts . ', '
+                    . MAIL_HOST . ':' . MAIL_PORT . '): ' . $e->getMessage() . "\n");
+            }
             if ($attempts >= ASTRA_MAIL_MAX_ATTEMPTS || !is_array($entry)) {
                 $del = mysqli_prepare($conn, "DELETE FROM mail_queue WHERE id = ?");
                 mysqli_stmt_bind_param($del, 'i', $id);
