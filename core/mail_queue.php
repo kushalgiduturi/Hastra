@@ -81,7 +81,15 @@ function astra_mail_deliver(array $entry): void {
             if (!$smtp->startTLS()) throw new RuntimeException('STARTTLS failed');
             if (!$smtp->hello($helo)) throw new RuntimeException('EHLO after STARTTLS failed');
         }
-        if (MAIL_AUTH && !$smtp->authenticate(MAIL_USER, MAIL_PASS)) throw new RuntimeException('authentication failed');
+        if (MAIL_AUTH && !$smtp->authenticate(MAIL_USER, MAIL_PASS)) {
+            // Include the server's reply (e.g. "535 5.7.8 ..." or an account
+            // or IP restriction notice); it never contains the password.
+            $err = $smtp->getError();
+            throw new RuntimeException('authentication failed for user ' . MAIL_USER
+                . ' (password ' . strlen((string) MAIL_PASS) . ' chars, '
+                . (str_starts_with((string) MAIL_PASS, 'xsmtpsib-') ? 'SMTP key format' : 'not an xsmtpsib- SMTP key') . '): '
+                . trim(($err['smtp_code'] ?? '') . ' ' . ($err['error'] ?? '') . ' ' . ($err['detail'] ?? '')));
+        }
         if (!$smtp->mail($entry['from'])) throw new RuntimeException('MAIL FROM rejected');
         $accepted = 0;
         foreach ($entry['to'] as $rcpt) if ($smtp->recipient($rcpt)) $accepted++;
